@@ -812,6 +812,8 @@ class RealCargo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(os.path.realpath(temp)) / 'app'
             env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+            # CI turns incremental builds off, and the test reads the incremental folders.
+            env['CARGO_INCREMENTAL'] = '1'
             if toolchain:
                 env['RUSTUP_TOOLCHAIN'] = toolchain
             run = dict(cwd=root, env=env, capture_output=True, text=True)
