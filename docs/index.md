@@ -53,6 +53,12 @@ curl -fsSL https://raw.githubusercontent.com/rahuldave/jlog/v0.5.0/scripts/insta
 
 [The tools](tools.md) gives each recipe, and the rules for the lines that no test can run.
 
+## Cleanup
+
+The profile also cleans the build folder `target/`. `just clean` of jnterfaces runs `clean-cache`, the routine part. It removes a build that no later build can use, so it costs no build time. It also removes old `.profraw` files with the default name, in the project outside `target/`.
+
+`just rust::clean-build` is the explicit part, and its plan names the cost of each item that has one. Both print a plan, and remove nothing until you add `--apply`. The section [Cleanup](tools.md#cleanup) of the tools page gives the rules, the limits and what stays.
+
 ## The other sites
 
 - [jnterfaces](https://rahuldave.github.io/jnterfaces/): the installer, and the `just`, `jagt-protocol` and `cx` skills.
