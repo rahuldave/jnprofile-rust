@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -49,7 +50,7 @@ MISSING = [tool for tool in TOOLS if not shutil.which(tool)]
 # before coverage-check (#52), runs integration once in just verify (#54), reads the version floors of programs
 # (#57), pins smalldocs 0.5.13 (#82), writes rust-toolchain.toml when a project has none (#84), and installs jlog
 # v0.5.0 from its release binary.
-BASE = '9e1f22dbaa423c4990493b883462663c14564858'
+BASE = 'c3cc7877f81868ae8f781cfcfd7044bd1de86106'
 READY = not MISSING and subprocess.run(['git', '-C', str(JNTERFACES), 'cat-file', '-e', f'{BASE}^{{commit}}'],
                                        capture_output=True).returncode == 0
 WHY = f'needs {", ".join(MISSING)}' if MISSING else f'needs a clone of jnterfaces with commit {BASE} in {JNTERFACES}'
@@ -482,10 +483,11 @@ class RustLab(unittest.TestCase):
 
     def test_actual_gossil_derive_shapes_and_valid_unknown_helpers(self):
         # Match the exact failing source rather than a declaration-shaped stand-in.
-        # Pins match Gossil's recorded failing Cargo.lock; no program is installed.
+        # Pins match Gossil's recorded failing Cargo.lock; no program is installed. crates.io yanked serde 1.0.229 of
+        # that lock file, so the next version stands in.
         manifest = (self.dir / 'Cargo.toml').read_text()
         (self.dir / 'Cargo.toml').write_text(manifest + '\n'
-            'serde = { version = "=1.0.229", features = ["derive"] }\n'
+            'serde = { version = "=1.0.230", features = ["derive"] }\n'
             'getset = "=0.1.7"\npulldown-cmark = "=0.13.4"\nserde_json = "=1.0.154"\n')
         done = self.just('setup')
         self.assertEqual(done.returncode, 0, self.out(done))
@@ -623,6 +625,49 @@ fn settings_default_roundtrip_and_getter() {
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn('cargo init --vcs none', done.stderr)
         self.assertTrue((target / 'Cargo.toml').is_file())
+
+    def test_just_clean_runs_the_cleanup_of_the_profile_and_removes_only_with_apply(self):
+        # jnterfaces#89 gives just clean, which runs clean-cache of each profile with the key cleanup.
+        self.assertIn('default_*_*_*.profraw', (self.app / '.worktreedisposable').read_text().splitlines())
+        summary = self.just('--summary').stdout.split()
+        for recipe in ('clean', 'clean-cache', 'clean-build'):
+            self.assertIn(recipe, summary)
+        # A build of a compiler that is not installed, three weeks old, and a coverage file, three hours old.
+        old = 'rustc 1.60.0 (7737e0b5c 2022-04-04)'
+        dead = self.dir / 'target/debug/build/gone' / ('a' * 16)
+        (dead / 'fingerprint').mkdir(parents=True)
+        (dead / 'out').mkdir()
+        (dead / 'fingerprint/lib-gone.json').write_text('{"rustc": 1, "deps": []}')
+        (dead / 'out/libgone.rmeta').write_bytes(b'rust\0\0\0\x0a' + bytes(8) + bytes([len(old)]) + old.encode())
+        (self.dir / 'default_1_0_1.profraw').write_bytes(b'raw')
+        when = time.time() - 21 * 24 * 3600
+        for path in (*dead.rglob('*'), dead):
+            os.utime(path, (when, when))
+        os.utime(self.dir / 'default_1_0_1.profraw', (time.time() - 3 * 3600,) * 2)
+        want = [('remove', 'target/debug/build/gone/' + 'a' * 16), ('remove', '*.profraw')]
+
+        def rust(done):
+            self.assertEqual(done.returncode, 0, self.out(done))
+            items = [json.loads(line) for line in done.stdout.splitlines() if line.startswith('{')]
+            return [item for item in items if item.get('part') == 'rust']
+
+        planned = rust(self.just('clean', '--json'))
+        self.assertEqual([(item['action'], item['path']) for item in planned if item['action'] == 'remove'], want)
+        self.assertEqual({item['result'] for item in planned}, {'planned', 'kept'})
+        self.assertTrue(dead.exists() and (self.dir / 'default_1_0_1.profraw').exists())
+        before = sorted(str(path) for path in (self.dir / 'target').rglob('*') if dead not in path.parents
+                        and path not in (dead, dead.parent))
+        removed = rust(self.just('clean', '--apply', '--json'))
+        self.assertEqual([(item['result'], item['path']) for item in removed if item['action'] == 'remove'],
+                         [('removed', path) for _, path in want])
+        self.assertFalse(dead.exists() or (self.dir / 'default_1_0_1.profraw').exists())
+        self.assertEqual(sorted(str(path) for path in (self.dir / 'target').rglob('*')
+                                if path != dead.parent), before)
+        # The explicit part is a recipe of the module, and it only prints without --apply.
+        done = self.just('rust::clean-build', '--all')
+        self.assertEqual(done.returncode, 0, self.out(done))
+        self.assertIn('planned target: every build of the project', done.stdout)
+        self.assertTrue((self.dir / 'target/debug').is_dir())
 
     def test_a_clean_project_passes_every_step_and_leaves_no_file_that_git_does_not_ignore(self):
         for step in ('fmt-check', 'lint', 'typecheck', 'test', 'coverage-check', 'docstring-check', 'api-check',

@@ -56,7 +56,7 @@ for the tool `toml`. For the tool `api`, it installs the nightly toolchain
 | Path | What it holds |
 |---|---|
 | `profile.json` | The profile: how to find a Rust project, its tools, its lines for `.gitignore` and `.worktreedisposable`, the `@code` globs, and the `tests` globs. |
-| `.agents/just/rust/` | One recipe file for each tool, `steps.py`, the helper script of the steps, and `api_rule.py`, the rule of the commit gate for the API files. The installer copies the folder into the project. |
+| `.agents/just/rust/` | One recipe file for each tool, `steps.py`, the helper script of the steps, `clean.py`, the cleanup script, and `api_rule.py`, the rule of the commit gate for the API files. The installer copies the folder into the project. |
 | `.agents/targets/rust/` | The Rust rules for the agentic targets `review`, `test-review`, `update-docs` and `prose`. |
 | `.agents/skills/rust-profile/` | The skill that tells an agent how to use the recipes. |
 | `lab/` | The lint of the recipe files and the check of the prose. |
@@ -65,7 +65,7 @@ for the tool `toml`. For the tool `api`, it installs the nightly toolchain
 ## The lab
 
 The lab is a test that installs the profile into a temporary Cargo project and
-runs each step. It needs a clone of jnterfaces with commit `9e1f22d`, next to
+runs each step. It needs a clone of jnterfaces with commit `c3cc787`, next to
 this repository or in the folder that the variable `JNTERFACES` names. A
 worktree finds the clone next to its main clone. The lab
 copies jnterfaces at that commit, and leaves the clone alone. Run the lab and

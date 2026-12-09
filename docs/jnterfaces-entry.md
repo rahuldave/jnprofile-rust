@@ -2,7 +2,7 @@
 title: The jnterfaces entry
 ---
 
-jnterfaces#34 took the entry for the rust profile and the change to its installer. This page keeps both as a record. The change was made against jnterfaces at commit `2cfb176`. jnterfaces#39 then taught the installer the key `programs`. The lab of this repository copies jnterfaces at commit `9e1f22d`, and installs the profile with that copy. That commit has both, installs jlog v0.5.0 from its release binary, runs `integration` before `coverage-check`, and pins smalldocs 0.5.13.
+jnterfaces#34 took the entry for the rust profile and the change to its installer. This page keeps both as a record. The change was made against jnterfaces at commit `2cfb176`. jnterfaces#39 then taught the installer the key `programs`. The lab of this repository copies jnterfaces at commit `c3cc787`, and installs the profile with that copy. That commit has both, installs jlog v0.5.0 from its release binary, runs `integration` before `coverage-check`, pins smalldocs 0.5.13, and has `just clean`, which runs the `clean-cache` of the profile.
 
 ## The entry in stack.json
 

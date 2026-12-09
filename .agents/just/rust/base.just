@@ -33,3 +33,18 @@ quick *args:
 # NAME-VERSION, and only the last such copy stays: just install-bin gos -- --features fast
 install-bin *args:
     {{rust_py}} {{rust_steps}} install-bin "$@"
+
+# uv runs the cleanup script, clean.py, which needs only Python
+rust_clean := "uv run --no-project --quiet --python '>=3.11' python " + quote(source_directory() / "clean.py")
+
+# Print what the routine cleanup would remove, and remove it with --apply: the builds of a compiler that is no longer
+# installed or of a crate version that no Cargo.lock has, and old .profraw files. It costs no build time.
+# just clean runs it. --json prints one JSON object for each item
+clean-cache *args:
+    {{rust_clean}} cache "$@"
+
+# Print what an explicit cleanup of the builds would remove, with its cost, and remove it with --apply. Alone: the
+# incremental folders that a newer build replaced and no build wrote for --idle-days days of builds, 14, and the old
+# files of target/tmp. --coverage, --release, --doc and --package remove those folders, and --all runs cargo clean
+clean-build *args:
+    {{rust_clean}} build "$@"

@@ -35,6 +35,9 @@
   "tests": [
     "tests/**"
   ],
+  "cleanup": [
+    "clean-cache"
+  ],
   "programs": [
     {
       "name": "rustup",
@@ -211,7 +214,9 @@
       ],
       ".worktreedisposable": [
         "# cargo build makes target/ again from the code and Cargo.lock.",
-        "/target/"
+        "/target/",
+        "# A binary built with -C instrument-coverage leaves these coverage files, and no step reads them.",
+        "default_*_*_*.profraw"
       ]
     },
     "programs": [
