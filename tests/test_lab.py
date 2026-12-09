@@ -482,10 +482,11 @@ class RustLab(unittest.TestCase):
 
     def test_actual_gossil_derive_shapes_and_valid_unknown_helpers(self):
         # Match the exact failing source rather than a declaration-shaped stand-in.
-        # Pins match Gossil's recorded failing Cargo.lock; no program is installed.
+        # Pins match Gossil's recorded failing Cargo.lock; no program is installed. crates.io yanked serde 1.0.229 of
+        # that lock file, so the next version stands in.
         manifest = (self.dir / 'Cargo.toml').read_text()
         (self.dir / 'Cargo.toml').write_text(manifest + '\n'
-            'serde = { version = "=1.0.229", features = ["derive"] }\n'
+            'serde = { version = "=1.0.230", features = ["derive"] }\n'
             'getset = "=0.1.7"\npulldown-cmark = "=0.13.4"\nserde_json = "=1.0.154"\n')
         done = self.just('setup')
         self.assertEqual(done.returncode, 0, self.out(done))
