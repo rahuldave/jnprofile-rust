@@ -187,6 +187,19 @@ class Profile(unittest.TestCase):
         self.assertIn('/target/', PROFILE['base']['lines']['.worktreedisposable'])
         self.assertNotIn('target/', PROFILE['base']['lines']['.gitignore'])
 
+    def test_just_clean_runs_clean_cache_which_the_base_gives_with_clean_build(self):
+        # The key cleanup puts the recipe clean-cache of the module into just clean of jnterfaces. The recipe must
+        # print a plan by default, and take --apply and --json.
+        self.assertEqual(PROFILE['cleanup'], ['clean-cache'])
+        base = (REPO / '.agents/just/rust' / PROFILE['base']['recipes']).read_text()
+        self.assertIn('\nclean-cache *args:\n    {{rust_clean}} cache "$@"\n', base)
+        self.assertIn('\nclean-build *args:\n    {{rust_clean}} build "$@"\n', base)
+        # A worktree with loose coverage files is still disposable.
+        # Only the name of a coverage file: a worktree with another .profraw file, such as default_1_2.profraw of a
+        # profile-guided build, is not disposable, and clean-cache keeps such a file too.
+        self.assertIn('default_*_*_*.profraw', PROFILE['base']['lines']['.worktreedisposable'])
+        self.assertNotIn('*.profraw', PROFILE['base']['lines']['.worktreedisposable'])
+
     def test_the_default_tools_give_every_step_and_the_api_tool_of_python_and_typescript(self):
         # The entry of the python and typescript profiles, with the work folder of this profile, and the nightly that
         # smalldocs needs for rustdoc.

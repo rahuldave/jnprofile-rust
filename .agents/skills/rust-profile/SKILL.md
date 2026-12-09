@@ -21,7 +21,7 @@ first.
 
 | Tool | Recipes | What the steps check |
 |---|---|---|
-| none, always there | `setup`, `build`, `version`, `quick`, `install-bin` | nothing; `quick` runs the checks of the installed tools in a fix round, with no coverage; `install-bin` installs the release binaries and keeps the last old one |
+| none, always there | `setup`, `build`, `version`, `quick`, `install-bin`, `clean-cache`, `clean-build` | nothing; `quick` runs the checks of the installed tools in a fix round, with no coverage; `install-bin` installs the release binaries and keeps the last old one; `clean-cache` and `clean-build` print what a cleanup of `target/` would remove |
 | `lint` | `fmt`, `fmt-check`, `lint` | the format with rustfmt, and each clippy warning as an error |
 | `typecheck` | `typecheck` | the types of the code and the tests, with `cargo check` |
 | `test` | `test`, `coverage-check`, `test-paths` | the unit tests, and that the tests run each changed line |
@@ -82,6 +82,8 @@ does not.
   checker of nossaifd. smalldocs needs the nightly toolchain
   `nightly-2026-11-12`, which `just install api` installs.
 - **`quick [ARGS...]`** runs `fmt-check`, `lint`, `typecheck` and the unit tests with a plain `cargo test`, on the targets of `just test`, each only when its tool is installed. It measures no coverage, so its build stays warm. Use it in a fix round, and run `just check` once on the final tree.
+- **`clean-cache [--apply] [--json]`** prints the builds in `target/` that no build can use again, and the old `.profraw` files. It removes them only with `--apply`, and it costs no build time. `just clean` runs it.
+- **`clean-build [--apply] [OPTIONS]`** prints what an explicit cleanup would remove, and what each item costs to build again. Run it as `just rust::clean-build`. Do not run `cargo clean` as routine cleanup, because the next build then compiles every crate again.
 - **`test-paths [PATH...]`** runs the tests of some files with `cargo test`.
   A file `tests/NAME.rs` runs the test target `NAME`. Any other file in the
   folder `tests` runs every test target of that folder. `test-parent` gives

@@ -21,7 +21,7 @@ lint:
     {{ruff}} check .
     {{python}} -m json.tool profile.json > /dev/null
     {{python}} -m json.tool skill-package.json > /dev/null
-    {{python}} -m py_compile .agents/just/rust/steps.py .agents/just/rust/declarations.py .agents/just/rust/api_rule.py lab/lint_just.py lab/prose_check.py lab/ci_programs.py scripts/release_tag.py tests/test_lab.py tests/test_release.py tests/test_steps.py tests/test_profile.py tests/test_api.py
+    {{python}} -m py_compile .agents/just/rust/steps.py .agents/just/rust/declarations.py .agents/just/rust/api_rule.py .agents/just/rust/clean.py lab/lint_just.py lab/prose_check.py lab/ci_programs.py scripts/release_tag.py tests/test_lab.py tests/test_release.py tests/test_steps.py tests/test_profile.py tests/test_api.py tests/test_clean.py
     {{python}} lab/lint_just.py .agents/just/rust
 
 # Run the tests and the lab. Extra arguments go to unittest: just test tests.test_steps. JNTERFACES names jnterfaces, else

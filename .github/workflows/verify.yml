@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/packages"
           git clone --quiet https://github.com/rahuldave/jnterfaces.git "$RUNNER_TEMP/packages/jnterfaces"
-          git -C "$RUNNER_TEMP/packages/jnterfaces" checkout --quiet 9e1f22dbaa423c4990493b883462663c14564858
+          git -C "$RUNNER_TEMP/packages/jnterfaces" checkout --quiet c3cc7877f81868ae8f781cfcfd7044bd1de86106
           echo "SKILL_PACKAGES_DIR=$RUNNER_TEMP/packages" >> "$GITHUB_ENV"
       - name: Check
         run: just check

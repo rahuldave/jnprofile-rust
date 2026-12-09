@@ -280,6 +280,66 @@ The cache has one cost for `coverage-check`. A changed `.rs` file with only decl
 
 Run `RUSTC_WRAPPER= just coverage-check` for that commit, where an empty value counts as unset. The build fingerprint holds the value of `RUSTC_WRAPPER`, so the workaround costs two full cleans of the workspace. One is this run, and the other is the next run with sccache. The dependencies stay built in both.
 
+## Cleanup
+
+The base has two cleanup recipes for the build folder `target/`. Both print a plan and remove nothing. Add `--apply` to remove the items of the plan. Add `--json` to get one JSON object for each item, with `part`, `path`, `action`, `reason` and `result`.
+
+```bash
+just clean                      # the shared cleanup of jnterfaces, then clean-cache
+just rust::clean-cache          # the routine part alone
+just rust::clean-build          # the explicit part
+```
+
+### clean-cache
+
+`clean-cache` is the routine part, and `just clean` of jnterfaces runs it. It costs no build time, because it removes only a build that no later build can use. A build here is one compiled crate in `target/`, with its record. The recipe has four proofs:
+
+- **The compiler is gone.** Each `.rmeta` file and each incremental session names the compiler that wrote it. A build is dead when that compiler is no longer installed. The installed compilers are the active toolchain, every toolchain of rustup, and the compiler that the variable `RUSTC` names. A project can build with more than one of them, such as `cargo +1.95.0 test` for the oldest version that it supports. A compiler that built in the folder in the last 14 days also counts, because rustup does not know a compiler in a container. Without rustup, this proof removes nothing.
+- **The version is gone.** The dep-info file of a build, its `.d` file, names the folder of its sources. For a crate of the registry, that folder holds the version. A build is dead when no `Cargo.lock` of the project has that version. A workspace in a subfolder, with a lock file of its own, can build into the same folder, so each lock file counts. So does the lock file of each copy that `cargo package` makes in `target/package`. Only a source in the home folder of cargo, `CARGO_HOME`, is a crate of the registry.
+- **It was made against a dead build.** The record of a build names the fingerprint of each build that it used. cargo gives a build a new hash when one of those changes, so the old build is dead too.
+- **It is the incremental data of dead builds.** rustc makes each object file of an incremental folder a hard link of an object file of a build. The folder is dead when all its object files are links of dead builds. Linux keeps no object files with its default debug info, so this proof removes nothing there.
+
+The recipe also removes two kinds of loose file, once they are two hours old:
+
+- The `.profraw` files outside `target/` that git ignores and that have the name `default_N_N_N.profraw`. A binary built with `-C instrument-coverage` gives that name when nothing names the file, and no step of the profile reads such a file. A file with another name stays, such as one of a profile-guided build.
+- The scratch index files of an interrupted step, in `target/jnprofile-rust/`.
+
+A dead build must also be two hours old, and it goes whole, with its record, its files and its build folder. The recipe reads both layouts of cargo, the old one and the layout of cargo 1.100, and a build folder of its own from `build.build-dir`.
+
+### clean-build
+
+`clean-build` is the explicit part. No other recipe runs it, and each item names what it costs to build again. With no option, it removes two things:
+
+- An incremental folder that a newer folder of the same crate replaced. No build must have written it in the 14 days before the newest build of its profile folder. `--idle-days N` changes the 14. The time counts from the newest build and not from today, so a project at rest keeps its builds.
+- The entries of `target/tmp` that are two hours old.
+
+Each option adds one folder:
+
+| Option | What it removes | The cost |
+|---|---|---|
+| `--coverage` | `target/llvm-cov-target` | The next `just test` builds every crate again with coverage. |
+| `--release` | `target/release` | The next release build compiles every crate again. |
+| `--doc` | `target/doc` and `.jnprofile-rust/` | `cargo doc` and `just api-check` make them again. |
+| `--package` | `target/package` | `cargo package` makes it again. |
+| `--all` | Everything, with `cargo clean` | The next build compiles every crate again. |
+
+### What stays
+
+Both recipes keep everything that has no proof against it. They keep the builds of an installed compiler and of the lock files, the coverage reports in `target/llvm-cov`, and the binaries. A file whose header does not parse keeps its build.
+
+The recipes search only the folders that the profile knows. The profile knows the profile folders of `target/`, such as `debug`, and those of a cross target. It also knows the same two kinds of folder in `target/llvm-cov-target`. Each other folder stays whole, such as the folder of `cargo check --target-dir target/tool`.
+
+The recipes change nothing in these cases:
+
+- **The build folder is outside the project**, or behind a symbolic link. Another project can share it. The same holds when only one of the folders of `build.build-dir` and `target-dir` is outside.
+- **git tracks a file in the folder**, or the folder has no `CACHEDIR.TAG` of cargo.
+- **cargo builds in the folder.** The recipes take the lock of cargo on each profile folder without a wait, and hold it while they remove. `clean-cache` leaves a folder whose lock cargo holds, and cleans the others. `clean-build` then removes nothing, because `cargo doc` and `cargo package` write in folders with no lock of their own.
+
+Do not run `clean-build --apply` beside a cargo command. cargo holds no lock while it runs tests, or while it packs and unpacks the files of `cargo package`, so the recipe cannot see such a command, and the command can fail.
+- **A build holds a symbolic link**, or a folder of builds is one, such as `target/debug/deps`. The recipes keep such a build or folder, and clean the rest.
+
+The proofs have four limits. A build that ignores `Cargo.lock` compiles the removed versions again. Examples are `cargo install --path .` without `--locked`, and a tool that puts another lock file in place for a run. A compiler that rustup does not have loses its builds when it has not built in the folder for 14 days. After a change of branch, the builds for the lock file of the other branch are dead once they are two hours old. And a project outside this one that builds into this `target/` loses the builds of the versions that only its lock file has.
+
 ## Recommendations
 
 Prefer tests for reachable Rust code. Run `just coverage-check`, inspect each declaration category, and keep tests for generated parsers and named callbacks.
